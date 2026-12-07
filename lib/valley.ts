@@ -237,8 +237,9 @@ export function createValley(host: HTMLElement, {onReady}: Options) {
 
     boost *= Math.pow(0.04, dt);
     const liftElapsed = Number.isFinite(liftStart) ? (now - liftStart) / 1000 : -1;
-    const lift = reduce ? 0 : THREE.MathUtils.smoothstep(liftElapsed, 0, .35) *
-      (1 - THREE.MathUtils.smoothstep(liftElapsed, .35, 2.45));
+    const liftUp = THREE.MathUtils.smoothstep(liftElapsed, 0, 1.15);
+    const liftDown = 1 - THREE.MathUtils.smoothstep(liftElapsed, 1.15, 4);
+    const lift = reduce ? 0 : liftUp * liftDown * .82;
     const target = reduce ? 0 : (1.6 + Math.min(boost, 14)) * (1 - lift * .55);
     speed += (target - speed) * (1 - Math.pow(0.2, dt));
     travel += speed * dt;
