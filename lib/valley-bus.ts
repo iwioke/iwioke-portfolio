@@ -1,8 +1,10 @@
 /** Tiny channel between the WebGL valley and the rest of the page. */
-type Listener = (on: boolean) => void;
+type Listener = () => void;
 
 let ready = false;
-let gatherListener: Listener | null = null;
+let liftListener: Listener | null = null;
+let pendingLift = false;
+let lastLiftAt = Number.NEGATIVE_INFINITY;
 const readyListeners = new Set<() => void>();
 
 export function markValleyReady() {
@@ -18,10 +20,18 @@ export function onValleyReady(fn: () => void) {
   return () => { readyListeners.delete(fn); };
 }
 
-export function setGatherListener(fn: Listener | null) {
-  gatherListener = fn;
+export function setLiftListener(fn: Listener | null) {
+  liftListener = fn;
+  if (fn && pendingLift) {
+    pendingLift = false;
+    fn();
+  }
 }
 
-export function gatherValley(on: boolean) {
-  gatherListener?.(on);
+export function liftValley() {
+  const now = Date.now();
+  if (now - lastLiftAt < 350) return;
+  lastLiftAt = now;
+  if (liftListener) liftListener();
+  else pendingLift = true;
 }

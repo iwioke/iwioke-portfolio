@@ -99,13 +99,13 @@ export function createValley(host: HTMLElement, {onReady}: Options) {
   const uniforms = {
     uTravel: {value: 0}, uTime: {value: 0}, uL: {value: L},
     uMouse: {value: new THREE.Vector2(9, 9)}, uMouseOn: {value: 0}, uAspect: {value: 1},
-    uScale: {value: 500}, uPR: {value: 1}, uIntro: {value: 0}, uGather: {value: 0},
+    uScale: {value: 500}, uPR: {value: 1}, uIntro: {value: 0}, uLift: {value: 0},
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `${hGL}
       attribute vec3 aCol; attribute vec3 aMisc;
-      uniform float uTravel, uTime, uL, uMouseOn, uAspect, uScale, uPR, uIntro, uGather;
+      uniform float uTravel, uTime, uL, uMouseOn, uAspect, uScale, uPR, uIntro, uLift;
       uniform vec2 uMouse;
       varying vec3 vCol; varying float vType, vSeed, vFade, vGlow;
       void main(){
@@ -121,9 +121,10 @@ export function createValley(host: HTMLElement, {onReady}: Options) {
           w.x += sin(uTime*1.2 + seed*6.28 + absZ*.2) * .06 * (1. + type);
         }
         vec3 dir = normalize(vec3(fract(seed*17.3)-.5, .7 + fract(seed*7.1), fract(seed*29.7)-.5));
-        float g = uGather * (.6 + fract(seed*91.)*.8);
+        float g = uLift * (.6 + fract(seed*91.)*.8);
         w += dir * g * (2.5 + fract(seed*53.)*5.);
-        w.y += sin(uTime*.8 + seed*30.) * .4 * uGather;
+        w.y += sin(uTime*.8 + seed*30.) * .4 * uLift;
+        w.y += uLift * (type < 1.5 ? 1.8 + fract(seed*41.)*2.2 : .35);
 
         vec4 mv = modelViewMatrix * vec4(w, 1.);
         vec4 clip = projectionMatrix * mv;
@@ -131,7 +132,7 @@ export function createValley(host: HTMLElement, {onReady}: Options) {
 
         float bloom = type < .5 ? smoothstep(uL*.8, uL*.22, dist)
                     : type < 1.5 ? smoothstep(uL*1., uL*.55, dist) : 1.;
-        bloom = max(bloom, uGather*.7);
+        bloom = max(bloom, uLift*.7);
         bloom *= smoothstep(0., 1., uIntro*1.8 - seed*.8);
 
         vec2 ndc = clip.xy / clip.w;
@@ -206,8 +207,6 @@ export function createValley(host: HTMLElement, {onReady}: Options) {
   const onLeave = () => { mouseTarget = 0; };
   let lastScroll = scrollY, boost = 0;
   const onScroll = () => { boost += Math.abs(scrollY - lastScroll) * 0.05; lastScroll = scrollY; };
-  let gatherTarget = 0;
-
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
     renderer.setSize(w, h, false);
@@ -226,6 +225,7 @@ export function createValley(host: HTMLElement, {onReady}: Options) {
   // ---- loop ----
   const vignette = document.getElementById("vignette");
   let travel = 40, speed = 0, last = performance.now(), raf = 0, ready = false;
+  let liftStart = Number.NEGATIVE_INFINITY;
   const start = last;
   const clock = (t: number) => Math.min((t - start) / 3200, 1);
 
@@ -236,14 +236,17 @@ export function createValley(host: HTMLElement, {onReady}: Options) {
     const ease = 1 - Math.pow(1 - intro, 3);
 
     boost *= Math.pow(0.04, dt);
-    const g = (uniforms.uGather.value += (gatherTarget - uniforms.uGather.value) * (1 - Math.pow(0.15, dt)));
-    const target = reduce ? 0 : (1.6 + Math.min(boost, 14)) * (1 - g);
+    const liftElapsed = Number.isFinite(liftStart) ? (now - liftStart) / 1000 : -1;
+    const lift = reduce ? 0 : THREE.MathUtils.smoothstep(liftElapsed, 0, .35) *
+      (1 - THREE.MathUtils.smoothstep(liftElapsed, .35, 2.45));
+    const target = reduce ? 0 : (1.6 + Math.min(boost, 14)) * (1 - lift * .55);
     speed += (target - speed) * (1 - Math.pow(0.2, dt));
     travel += speed * dt;
 
     uniforms.uTravel.value = groundMat.uniforms.uTravel.value = travel;
     uniforms.uTime.value = reduce ? 0 : (now - start) / 1000;
     uniforms.uIntro.value = intro;
+    uniforms.uLift.value = lift;
     uniforms.uMouseOn.value += (mouseTarget - uniforms.uMouseOn.value) * (1 - Math.pow(0.1, dt));
     uniforms.uMouse.value.lerp(mouse, 1 - Math.pow(0.002, dt));
     look.lerp(mouseTarget ? mouse : ZERO, 1 - Math.pow(0.05, dt));
@@ -262,7 +265,7 @@ export function createValley(host: HTMLElement, {onReady}: Options) {
   raf = requestAnimationFrame(frame);
 
   return {
-    gather(on: boolean) { gatherTarget = on ? 1 : 0; },
+    lift() { liftStart = performance.now(); },
     dispose() {
       cancelAnimationFrame(raf);
       removeEventListener("pointermove", onMove);

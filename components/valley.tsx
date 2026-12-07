@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect, useRef} from "react";
-import {markValleyReady, setGatherListener} from "@/lib/valley-bus";
+import {markValleyReady, setLiftListener} from "@/lib/valley-bus";
 
 /** Fixed WebGL background. three.js is loaded lazily so it never blocks first paint. */
 export function Valley() {
@@ -18,14 +18,14 @@ export function Valley() {
       .then(({createValley}) => {
         if (disposed) return;
         const valley = createValley(host, {onReady: markValleyReady});
-        setGatherListener(valley.gather);
+        setLiftListener(valley.lift);
         dispose = valley.dispose;
       })
       .catch(fail);
 
     return () => {
       disposed = true;
-      setGatherListener(null);
+      setLiftListener(null);
       dispose?.();
     };
   }, []);

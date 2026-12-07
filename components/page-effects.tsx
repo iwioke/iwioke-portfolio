@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect} from "react";
-import {onValleyReady} from "@/lib/valley-bus";
+import {liftValley, onValleyReady} from "@/lib/valley-bus";
 
 /** Intro, header state, valley dimming and scroll reveals — everything the page does on its own. */
 export function PageEffects() {
@@ -23,10 +23,20 @@ export function PageEffects() {
     // ---- header turns solid, the valley dims as you scroll ----
     const header = document.getElementById("top");
     const valley = document.getElementById("valley");
+    let lastScrollY = scrollY;
+    let liftedFromHero = lastScrollY > 1;
     const onScroll = () => {
-      const k = Math.min(scrollY / innerHeight, 1);
+      const currentScrollY = scrollY;
+      if (currentScrollY <= 1) liftedFromHero = false;
+      else if (!liftedFromHero && currentScrollY > lastScrollY) {
+        liftedFromHero = true;
+        liftValley();
+      }
+      lastScrollY = currentScrollY;
+
+      const k = Math.min(currentScrollY / innerHeight, 1);
       if (valley) valley.style.opacity = (1 - k * 0.7).toFixed(3);
-      header?.classList.toggle("solid", scrollY > innerHeight * 0.6);
+      header?.classList.toggle("solid", currentScrollY > innerHeight * 0.6);
     };
     addEventListener("scroll", onScroll, {passive: true});
     onScroll();
